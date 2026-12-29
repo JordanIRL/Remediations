@@ -68,13 +68,15 @@ foreach ($group in Get-PackageDirectories $library) {
         $folder = "remediations/$($group.Name)/$slug"
         $release = "$slug-v$($data.version)"
         $include = @('Detect.ps1','README.md','LICENSE')
-        $label = $data.name.Replace('|', '&#124;')
+        $displayName = $data.name
+        if ($group.Name -eq 'app-removal') { $displayName = $displayName -creplace '^Remove ', '' }
+        $label = $displayName.Replace('|', '&#124;')
         if ($names -ccontains 'Remediate.ps1') { $include += 'Remediate.ps1' }
         else { $label += ' (detection only)' }
         $link = "$repo/releases/download/$release/$release.zip"
         $items += [pscustomobject]@{
             Category = $data.category
-            Name = $data.name
+            Name = $displayName
             Row = "| **[$label]($folder)**<br><sub>$($data.category) &middot; $($data.context) &middot; $($data.architecture)</sub> | $($data.impact) | [ZIP v$($data.version)]($link) |"
             Folder = $dir.FullName
             Release = $release
