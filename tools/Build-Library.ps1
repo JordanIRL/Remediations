@@ -74,7 +74,7 @@ foreach ($group in Get-PackageDirectories $library) {
         $items += [pscustomobject]@{
             Category = $data.category
             Name = $data.name
-            Row = "| **[$label]($folder)** | $($data.category) | $($data.impact) | [ZIP v$($data.version)]($link) |"
+            Row = "| **[$label]($folder)**<br><sub>$($data.category) &middot; $($data.context) &middot; $($data.architecture)</sub> | $($data.impact) | [ZIP v$($data.version)]($link) |"
             Folder = $dir.FullName
             Release = $release
             Include = $include
@@ -90,7 +90,7 @@ $end = '<!-- catalog:end -->'
 $first = $original.IndexOf($start)
 $last = $original.IndexOf($end)
 if ($first -lt 0 -or $last -le $first) { throw 'Missing README catalogue markers.' }
-$table = @($start, '', '| Package | Category | Impact | Download |', '| --- | --- | --- | --- |')
+$table = @($start, '', '| Package | Impact | Release |', '| --- | --- | --- |')
 $table += @($items | Sort-Object Category,Name | ForEach-Object { $_.Row })
 $table += @('', $end)
 $updated = $original.Substring(0,$first) + ($table -join [char]10) + $original.Substring($last + $end.Length)
