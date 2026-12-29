@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="270" viewBox="0 0 1200 270" role="img" aria-labelledby="title description">
+  <title id="title">Remediations</title>
+  <desc id="description">PowerShell for Microsoft Intune. A terminal prompt above a stack of three blue glass layers.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2=".24">
+      <stop stop-color="#081226"/><stop offset=".58" stop-color="#0d1e40"/><stop offset="1" stop-color="#102246"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#096bff" stop-opacity=".53"/><stop offset="1" stop-color="#205fee" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x2=".95" y2=".3">
+      <stop stop-color="#86edff"/><stop offset=".47" stop-color="#40bdf7"/><stop offset="1" stop-color="#6686ff"/>
+    </linearGradient>
+    <linearGradient id="top" x1=".2" y1="0" x2=".82" y2=".85">
+      <stop stop-color="#54dcfa"/><stop offset=".46" stop-color="#228bff"/><stop offset="1" stop-color="#4542e3"/>
+    </linearGradient>
+    <linearGradient id="middle" x2="1" y2=".45">
+      <stop stop-color="#1261b1"/><stop offset=".48" stop-color="#153de0"/><stop offset="1" stop-color="#211576"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#97f7ff"/><stop offset=".34" stop-color="#56e0fd"/><stop offset=".54" stop-color="#b5ecff"/><stop offset="1" stop-color="#6b8bfd"/>
+    </linearGradient>
+    <linearGradient id="fade">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".72" stop-color="white" stop-opacity=".9"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="fading"><rect width="1200" height="270" fill="url(#fade)"/></mask>
+    <pattern id="dots" width="23" height="23" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.25" fill="#99c9ff" opacity=".27"/></pattern>
+    <clipPath id="frame"><rect width="1200" height="270" rx="22"/></clipPath>
+    <path id="layer" d="M -126 -8 L -18 -61 Q 0 -70 18 -61 L 126 -8 Q 142 0 126 8 L 18 61 Q 0 70 -18 61 L -126 8 Q -142 0 -126 -8 Z"/>
+    <g id="point"><circle r="11" fill="#20d9fa" opacity=".15"/><circle r="5" fill="#102453" stroke="#56d6ff" stroke-width="2.5"/></g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="270" fill="url(#background)"/>
+    <ellipse cx="935" cy="165" rx="365" ry="260" fill="url(#halo)"/>
+    <rect x="480" width="720" height="270" mask="url(#fading)" fill="url(#dots)"/>
+    <g fill="none" stroke="#58adff" stroke-width="1.6" opacity=".48">
+      <path d="M605 -10 774 73 820 50 909 94 M675 -10 774 39 900 -23 M805 160 664 229 560 229 M861 166 680 256 621 256"/>
+      <path d="M964 116 1133 32 1210 32 M987 133 1139 58 1220 58 M1041 158 1153 213 1210 213 M1011 187 1122 242 1209 242 M1018 137 1240 28"/>
+      <path d="M690 105 781 150 846 118 M755 283 932 196 1115 287"/>
+    </g>
+    <use href="#point" x="774" y="73"/><use href="#point" x="690" y="105"/>
+    <use href="#point" x="716" y="204"/><use href="#point" x="1133" y="32"/>
+    <use href="#point" x="1153" y="213"/><use href="#point" x="1092" y="87"/>
+    <g transform="translate(931 130)" stroke-width="2">
+      <use href="#layer" y="56" fill="#041541" opacity=".55"/>
+      <use href="#layer" y="49" fill="#102781" stroke="#4260dc"/>
+      <use href="#layer" y="44" fill="#081e53" stroke="url(#edge)"/>
+      <use href="#layer" y="7" fill="#0aaaf7" stroke="#2b78fe"/>
+      <use href="#layer" y="0" fill="url(#middle)" stroke="url(#edge)"/>
+      <use href="#layer" y="-35" fill="#173ba3" stroke="#458eff"/>
+      <use href="#layer" y="-43" fill="url(#top)" stroke="url(#rim)" stroke-width="3"/>
+      <path d="M-42 -66 -9 -43 -45 -20 M4 -21 H43" fill="none" stroke="white" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+      <text x="70" y="131" font-size="82" font-weight="700" letter-spacing="-3.3" fill="#fff">Remediations</text>
+      <text x="74" y="189" font-size="34" font-weight="400" letter-spacing="-.5" fill="#c5dcff">PowerShell for Microsoft Intune</text>
+    </g>
+  </g>
+</svg>

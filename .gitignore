@@ -1,0 +1,17 @@
+# Local output and publishing records
+/dist/
+Publish-Result*.json
+Remediation.json
+Remediation.json.bak
+*.log
+*.lo_
+*.zip
+*.intunewin
+*.pfx
+*.pem
+*.key
+.env*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

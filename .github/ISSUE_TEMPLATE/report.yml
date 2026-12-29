@@ -1,0 +1,26 @@
+name: Report a problem
+description: Report a detection, remediation or documentation issue.
+title: "[Issue] "
+body:
+  - type: markdown
+    attributes:
+      value: Please omit personal details, device names, tenant IDs, credentials and raw logs. Do not post sensitive security findings publicly.
+  - type: input
+    id: package
+    attributes:
+      label: Package and version
+      placeholder: Remove Citrix Workspace v1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include Windows version, execution context, PowerShell architecture and relevant app versions.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: What happened?
+      description: Include steps, expected result, actual result and any exit codes. Redact identifying details.
+    validations:
+      required: true

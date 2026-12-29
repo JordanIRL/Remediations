@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# Preserve the exact bytes of reviewed packages and any Authenticode signatures.
+remediations/**/*.ps1 -text whitespace=trailing-space,cr-at-eol
+*.zip binary

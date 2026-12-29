@@ -1,0 +1,30 @@
+name: Request a remediation
+description: Suggest a Windows issue to detect or resolve with Intune.
+title: "[Request] "
+body:
+  - type: markdown
+    attributes:
+      value: This is a public repository. Use fictional examples and omit device names, user details, tenant IDs and credentials.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What should the script detect?
+      description: Describe the Windows or app issue and the expected healthy state.
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: What should happen when the issue is found?
+      options:
+        - Report it only
+        - Fix it automatically
+        - Remove an application or component
+        - Other or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and limits
+      description: Mention relevant Windows versions, user context, exclusions or disruption to avoid.
