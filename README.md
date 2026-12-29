@@ -16,7 +16,13 @@ Community PowerShell scripts for Windows devices managed with Microsoft Intune. 
 
 | Package | Impact | Release |
 | --- | --- | --- |
+| **[Remove AnyDesk](remediations/app-removal/anydesk)**<br><sub>App removal &middot; SYSTEM &middot; 64-bit</sub> | Can end remote support sessions | [ZIP v1.0.0](https://github.com/JordanIRL/Remediations/releases/download/anydesk-v1.0.0/anydesk-v1.0.0.zip) |
 | **[Remove Citrix Workspace](remediations/app-removal/citrix-workspace)**<br><sub>App removal &middot; SYSTEM &middot; 64-bit</sub> | Closes sessions and removes plug-ins | [ZIP v1.0.0](https://github.com/JordanIRL/Remediations/releases/download/citrix-workspace-v1.0.0/citrix-workspace-v1.0.0.zip) |
+| **[Remove Dell Command &#124; Update](remediations/app-removal/dell-command-update)**<br><sub>App removal &middot; SYSTEM &middot; 64-bit</sub> | Removes the Dell update utility | [ZIP v1.0.0](https://github.com/JordanIRL/Remediations/releases/download/dell-command-update-v1.0.0/dell-command-update-v1.0.0.zip) |
+| **[Remove Mozilla Firefox](remediations/app-removal/firefox)**<br><sub>App removal &middot; SYSTEM &middot; 64-bit</sub> | Closes open browser windows | [ZIP v1.0.0](https://github.com/JordanIRL/Remediations/releases/download/firefox-v1.0.0/firefox-v1.0.0.zip) |
+| **[Remove NordPass](remediations/app-removal/nordpass)**<br><sub>App removal &middot; SYSTEM &middot; 64-bit</sub> | Closes the password manager | [ZIP v1.0.0](https://github.com/JordanIRL/Remediations/releases/download/nordpass-v1.0.0/nordpass-v1.0.0.zip) |
+| **[Remove Notepad++](remediations/app-removal/notepad-plus-plus)**<br><sub>App removal &middot; SYSTEM &middot; 64-bit</sub> | Closes editors with unsaved tabs | [ZIP v1.0.0](https://github.com/JordanIRL/Remediations/releases/download/notepad-plus-plus-v1.0.0/notepad-plus-plus-v1.0.0.zip) |
+| **[Remove Zoom Workplace](remediations/app-removal/zoom-workplace)**<br><sub>App removal &middot; SYSTEM &middot; 64-bit</sub> | Can interrupt meetings and sharing | [ZIP v1.0.0](https://github.com/JordanIRL/Remediations/releases/download/zoom-workplace-v1.0.0/zoom-workplace-v1.0.0.zip) |
 
 <!-- catalog:end -->
 

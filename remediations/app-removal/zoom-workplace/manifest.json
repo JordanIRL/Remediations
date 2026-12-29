@@ -1,0 +1,8 @@
+{
+  "name": "Remove Zoom Workplace",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can interrupt meetings and sharing",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

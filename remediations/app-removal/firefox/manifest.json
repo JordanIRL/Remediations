@@ -1,0 +1,8 @@
+{
+  "name": "Remove Mozilla Firefox",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Closes open browser windows",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

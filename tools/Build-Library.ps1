@@ -56,7 +56,8 @@ foreach ($group in Get-PackageDirectories $library) {
         $data = [IO.File]::ReadAllText((Join-Path $dir.FullName 'manifest.json'), $utf8) | ConvertFrom-Json
         foreach ($field in 'name','category','impact','context','architecture','version') {
             $value = $data.$field
-            if ($value -isnot [string] -or [string]::IsNullOrWhiteSpace($value) -or $value -match '[\r\n|<>\[\]]') {
+            if ($value -isnot [string] -or [string]::IsNullOrWhiteSpace($value) -or $value -match '[\r\n<>\[\]]' -or
+                ($field -ne 'name' -and $value.Contains('|'))) {
                 throw "Invalid $field in $slug"
             }
         }
@@ -67,7 +68,7 @@ foreach ($group in Get-PackageDirectories $library) {
         $folder = "remediations/$($group.Name)/$slug"
         $release = "$slug-v$($data.version)"
         $include = @('Detect.ps1','README.md','LICENSE')
-        $label = $data.name
+        $label = $data.name.Replace('|', '&#124;')
         if ($names -ccontains 'Remediate.ps1') { $include += 'Remediate.ps1' }
         else { $label += ' (detection only)' }
         $link = "$repo/releases/download/$release/$release.zip"
