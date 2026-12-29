@@ -1,0 +1,8 @@
+{
+  "name": "Remove Logi Options+",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can stop custom mouse and keyboard actions",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

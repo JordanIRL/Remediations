@@ -1,0 +1,8 @@
+{
+  "name": "Remove GlobalProtect",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can disconnect the corporate VPN",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

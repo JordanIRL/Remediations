@@ -1,0 +1,8 @@
+{
+  "name": "Remove Microsoft Global Secure Access Client",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can interrupt access to private apps",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}
