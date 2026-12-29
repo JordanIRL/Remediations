@@ -1,8 +1,8 @@
 {
   "name": "Remove Dell Display and Peripheral Manager",
   "category": "App removal",
-  "version": "1.0.0",
-  "impact": "Can interrupt monitor and peripheral controls",
+  "version": "2.0.0",
+  "impact": "Also removes Dell Display Manager",
   "context": "SYSTEM",
   "architecture": "64-bit"
 }

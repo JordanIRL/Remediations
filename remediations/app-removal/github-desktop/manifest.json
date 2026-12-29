@@ -1,0 +1,8 @@
+{
+  "name": "Remove GitHub Desktop",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can interrupt repository operations",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

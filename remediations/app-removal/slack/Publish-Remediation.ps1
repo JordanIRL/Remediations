@@ -92,13 +92,21 @@ function Test-GraphNotFoundError($ErrorRecord)
     $ex = $ErrorRecord.Exception
     while ($ex)
     {
-        if ($ex.PSObject.Properties['ResponseStatusCode'] -and [int]$ex.ResponseStatusCode -eq 404) { return $true }
-        if ($ex.PSObject.Properties['Response'] -and $ex.Response -and $ex.Response.PSObject.Properties['StatusCode'] -and [int]$ex.Response.StatusCode -eq 404) { return $true }
+        if ($ex.PSObject.Properties['ResponseStatusCode'] -and $null -ne $ex.ResponseStatusCode)
+        {
+            $code = [int]$ex.ResponseStatusCode
+            if ($code -gt 0) { return ($code -eq 404) }
+        }
+        if ($ex.PSObject.Properties['Response'] -and $ex.Response -and $ex.Response.PSObject.Properties['StatusCode'] -and $null -ne $ex.Response.StatusCode)
+        {
+            $code = [int]$ex.Response.StatusCode
+            if ($code -gt 0) { return ($code -eq 404) }
+        }
         $ex = $ex.InnerException
     }
     $detail = if ($ErrorRecord.ErrorDetails -and $ErrorRecord.ErrorDetails.Message) { [System.String]$ErrorRecord.ErrorDetails.Message } else { '' }
     $msg = [System.String]$ErrorRecord.Exception.Message
-    if ("$msg`n$detail" -match '(?i)\b(?:404|NotFound|ResourceNotFound|Request_ResourceNotFound)\b') { return $true }
+    if ("$msg`n$detail" -match '(?i)(?:\bHTTP\s*404\b|\b404\s*(?:\(|Not\s*Found)|\b(?:ResourceNotFound|Request_ResourceNotFound)\b|"code"\s*:\s*"NotFound"|\bNotFound\s*:|\bResource\s+not\s+found\b)') { return $true }
     return $false
 }
 
@@ -171,7 +179,7 @@ if ($candidates.Count -gt 0 -and !$existing)
 
 if ($existing)
 {
-    $null = Invoke-MgGraphRequest -Method PATCH -Uri "$scripts/$($existing.id)" -Body ($scriptPackage | ConvertTo-Json) -ContentType 'application/json; charset=utf-8'
+    $null = Invoke-MgGraphRequest -Method PATCH -Uri "$scripts/$($existing.id)" -Body (ConvertTo-Json -InputObject $scriptPackage -Depth 5 -Compress) -ContentType 'application/json; charset=utf-8'
     $result.scriptId = $existing.id
     $result.updated = $true
     Write-PublishResult
@@ -179,7 +187,7 @@ if ($existing)
 }
 else
 {
-    $created = Invoke-MgGraphRequest -Method POST -Uri $scripts -Body ($scriptPackage | ConvertTo-Json) -ContentType 'application/json; charset=utf-8'
+    $created = Invoke-MgGraphRequest -Method POST -Uri $scripts -Body (ConvertTo-Json -InputObject $scriptPackage -Depth 5 -Compress) -ContentType 'application/json; charset=utf-8'
     $result.scriptId = $created.id
     Write-PublishResult
     Write-Host "Created '$($created.displayName)' with ID $($created.id). Assign it under Devices > Scripts and remediations."

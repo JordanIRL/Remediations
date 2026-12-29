@@ -1,0 +1,8 @@
+{
+  "name": "Remove TreeSize Free",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can interrupt disk usage scans",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Remove Wireshark",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can interrupt packet capture",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

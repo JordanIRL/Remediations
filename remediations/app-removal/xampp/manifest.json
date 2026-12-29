@@ -1,0 +1,8 @@
+{
+  "name": "Remove XAMPP",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can interrupt local sites and databases",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

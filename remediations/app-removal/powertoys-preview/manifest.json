@@ -1,7 +1,7 @@
 {
   "name": "Remove PowerToys (Preview)",
   "category": "App removal",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "impact": "Can stop shortcuts and key remaps",
   "context": "SYSTEM",
   "architecture": "64-bit"

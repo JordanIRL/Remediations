@@ -1,0 +1,8 @@
+{
+  "name": "Remove OBS Studio",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can stop live streams and recordings",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

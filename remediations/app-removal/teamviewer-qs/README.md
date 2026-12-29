@@ -1,29 +1,36 @@
 # Remove TeamViewer QS
 
-Remove matching Windows installations across the device and individual profiles, including copies installed by Intune. [Packwright](https://github.com/JordanIRL/packwright) generated these scripts from TeamViewer QS 15.85.6.0. There is no version threshold.
+[Packwright](https://github.com/JordanIRL/packwright) generated these scripts from **TeamViewer QS 15.85.6.0**. Package **v2.0.0** targets all matching versions, including installations deployed by Intune.
 
 > [!WARNING]
-> This package and the separate TeamViewer package can both stop TeamViewer.exe. Arrange another support channel and wait for remote sessions to end before assigning either one.
+> **This targets full TeamViewer and TeamViewer Remote as well as TeamViewer QS.** The helper still calls it **Remove QS**. Exclude devices that need any of these clients. Portable QuickSupport files without a matching registration are outside the scan.
+>
+> Arrange another support channel and end active sessions before removal. This package can uninstall the full remote support client.
 
 [Detection script](Detect.ps1) · [Remediation script](Remediate.ps1) · [Licence](LICENSE)
 
 ## What it detects
 
-Matches registered **TeamViewer QS** entries under the TeamViewer publisher rule. The standalone **TeamViewer** name does not match. Portable QuickSupport executables without a matching Installed apps entry are outside the scan. The optional helper labels this package **Remove QS** in Intune.
+- **Installed apps** — `TeamViewer QS`, `TeamViewer`, `TeamViewer Remote`.
+- **Publisher examples** — `TeamViewer`, `TeamViewer Germany`.
 
-Detection checks visible Installed apps entries in both registry views. It skips hidden components and child entries. It can temporarily load offline user registry hives. Missing hives can be skipped. This build has no Store or MSIX targets.
+The scan checks visible uninstall registrations in both registry views for the computer, SYSTEM and individual profiles. Name rules accept common version and architecture suffixes. Hidden components and child registrations are skipped. If the publisher is missing, the name rule needs supporting evidence such as a matching signed installer. Offline profiles can be mounted temporarily. Missing profile folders or registry hives can be skipped. There is no MSIX target.
 
 ## What changes
 
-The script can forcibly close `TeamViewer.exe` before uninstalling. A machine-wide match can affect other sessions and processes with the same name. The script can stop processes running from the detected installation folder, including those sharing the folder, even if the uninstaller later fails.
+The script can forcibly close `TeamViewer.exe`. A device-wide removal can affect other sessions.
 
-The script uses Windows Installer or the registered uninstaller. Per-user removal runs through a temporary task as the signed-in, non-elevated profile owner. After a successful profile uninstall, it can remove matching app folders, shortcuts and startup entries. Back up any data you need to keep.
+Processes running from a matching installation folder can also be stopped, even if removal later fails.
+
+For desktop copies, the script uses Windows Installer or a silent uninstall command. A missing silent command or a machine uninstaller that fails the file protection checks can leave a detected copy in place.
+
+A temporary task runs a per-user uninstall as the signed-in, non-elevated owner. If the owner is signed out, rerun while they are signed in. After a successful profile uninstall and rescan, the script can delete matching app folders, shortcuts and startup entries. Back up files kept in the installation folder.
 
 ## Pilot in Intune
 
-1. Review required app deployments and exclusions to avoid a reinstall cycle. Upload [Detect.ps1](Detect.ps1) alone to a test group. Include a device where the application should stay absent.
-2. Review matches and scan warnings. Add [Remediate.ps1](Remediate.ps1) from the same package version when ready. Schedule disruptive changes during a maintenance window.
-3. Review the output and run detection again. If a profile is pending, repeat while its owner is signed in.
+1. Check for required deployments that could reinstall the app. Upload [Detect.ps1](Detect.ps1) alone to a test group. Include a device you expect to stay unchanged.
+2. Review the matched applications and any scan warnings. Add [Remediate.ps1](Remediate.ps1) from the same package version during a maintenance window.
+3. Review the output and run detection again before expanding the assignment.
 
 | Intune setting | Value |
 | --- | --- |
@@ -31,13 +38,11 @@ The script uses Windows Installer or the registered uninstaller. Per-user remova
 | Run in 64-bit PowerShell | Yes |
 | Enforce script signature check | No for the supplied unsigned files. Follow your organisation's signing policy. |
 
-Detection returns `1` for a match, `0` for no match in the locations checked and `2` for a recorded scan problem without a match or invalid context. Only `1` triggers remediation. A nonzero remediation exit code needs investigation.
+Detection returns `1` for a match, `0` for no match in the locations checked and `2` for a recorded scan problem without a match or invalid context. Only `1` triggers remediation. Investigate nonzero remediation results, including pending removals and cleanup failures.
 
 ## Verification and recovery
 
-Check the specific QS registration and confirm any required full TeamViewer installation still works. A clean scan does not rule out standalone support executables.
-
-To recover, remove the assignment first. Restore the approved support client through a separate management channel and test a support session. The package has no automatic rollback.
+Check all three registration names and verify independent support access. To recover, remove the assignment and reinstall the approved support client through a separate management channel.
 
 <details>
 <summary><strong>Logs and privacy</strong></summary>
@@ -45,28 +50,28 @@ To recover, remove the assignment first. Restore the approved support client thr
 - Device log — `%ProgramData%\Microsoft\IntuneManagementExtension\Logs\Packwright-Remove-QS.log`
 - Profile log — `%LOCALAPPDATA%\Packwright\Logs\Packwright-Remove-QS.log`
 
-Local logs can include profile paths, account identifiers and uninstall arguments. Errors in Intune can include user security identifiers and paths. Review your organisation's data handling requirements and keep identifiable diagnostics and publishing results private.
+Local logs can include profile paths, account identifiers and uninstall arguments. Errors in Intune can include user security identifiers and paths. Keep identifiable diagnostics and publishing results private.
 
 </details>
 
 <details>
 <summary><strong>Why are the scripts large?</strong></summary>
 
-The endpoint scripts are self-contained. They repeat discovery logic so that removal can check the device before and after each run. The remediation also handles permissions, user tasks, timeouts, retries and cleanup. The general template includes unused MSIX functions. The scripts contain no installer binaries.
+Both endpoint scripts run independently. They include the same discovery logic so the remediation can check the device again. The shared template also handles permissions, profile tasks, MSIX, timeouts, retries and cleanup. It includes no installer binaries.
 
 </details>
 
 <details>
 <summary><strong>Optional publishing helper</strong></summary>
 
-Manual upload needs only the two endpoint scripts. The [publishing helper](https://github.com/JordanIRL/Remediations/blob/teamviewer-qs-v1.0.0/remediations/app-removal/teamviewer-qs/Publish-Remediation.ps1) is available separately. Keep it alongside both scripts from the same release and run it only on an administrator's workstation. It uses Microsoft.Graph.Authentication 2.34.0 or later and requests delegated `DeviceManagementScripts.ReadWrite.All`.
+Manual upload needs only the two endpoint scripts. The separate [publishing helper](https://github.com/JordanIRL/Remediations/blob/teamviewer-qs-v2.0.0/remediations/app-removal/teamviewer-qs/Publish-Remediation.ps1) uses the Intune display name **Remove QS**. Keep it alongside both scripts from this release and run it only on an administrator's workstation. It uses Microsoft.Graph.Authentication 2.34.0 or later and requests delegated `DeviceManagementScripts.ReadWrite.All`.
 
-Check the tenant before publishing. Without an update ID the helper creates an unassigned package. It can overwrite the first accessible update ID without checking the display name, retaining existing assignments. Missing or malformed IDs can create a new package. Keep `Publish-Result.json` private.
+Check the tenant, target ID and existing assignments first. The helper can overwrite the first accessible update ID without comparing display names. Existing assignments remain active. Missing, malformed or unmatched IDs can create an unassigned package. Keep `Publish-Result.json` private.
 
 </details>
 
 ## Validation
 
-Offline checks covered PowerShell syntax and simulated registry matches, signed-out profiles, user-context uninstall requests and a rescan with a mocked uninstaller. Live Intune deployment, end-to-end removal and recovery remain unverified.
+Offline checks covered PowerShell syntax, a clean scan, a simulated scan failure and matching registrations. Profile tests simulated signed-out deferral, signed-in detection, rejection of an elevated uninstall, a mocked uninstall as the owner and a rescan. Live Intune deployment, end-to-end removal and recovery remain unverified.
 
 [Deployment guide](https://github.com/JordanIRL/Remediations/blob/main/docs/deployment.md) · [Microsoft Intune Remediations](https://learn.microsoft.com/en-us/intune/device-management/tools/deploy-remediations)

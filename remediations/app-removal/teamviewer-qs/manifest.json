@@ -1,8 +1,8 @@
 {
   "name": "Remove TeamViewer QS",
   "category": "App removal",
-  "version": "1.0.0",
-  "impact": "Can end active TeamViewer sessions",
+  "version": "2.0.0",
+  "impact": "Also removes full TeamViewer and Remote",
   "context": "SYSTEM",
   "architecture": "64-bit"
 }

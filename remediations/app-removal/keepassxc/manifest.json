@@ -1,0 +1,8 @@
+{
+  "name": "Remove KeePassXC",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can close open password databases",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

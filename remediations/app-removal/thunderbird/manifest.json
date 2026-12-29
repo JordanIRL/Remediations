@@ -1,0 +1,8 @@
+{
+  "name": "Remove Mozilla Thunderbird",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can interrupt mail and calendar access",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

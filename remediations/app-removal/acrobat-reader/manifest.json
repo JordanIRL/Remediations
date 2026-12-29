@@ -1,8 +1,8 @@
 {
   "name": "Remove Acrobat Reader",
   "category": "App removal",
-  "version": "1.0.0",
-  "impact": "One MSI code, may affect licensed Acrobat",
+  "version": "2.0.0",
+  "impact": "Can affect licensed Acrobat",
   "context": "SYSTEM",
   "architecture": "64-bit"
 }

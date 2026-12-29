@@ -1,7 +1,7 @@
 {
   "name": "Remove VLC media player",
   "category": "App removal",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "impact": "Can interrupt playback or recording",
   "context": "SYSTEM",
   "architecture": "64-bit"

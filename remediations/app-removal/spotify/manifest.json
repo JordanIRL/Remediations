@@ -1,7 +1,7 @@
 {
   "name": "Remove Spotify",
   "category": "App removal",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "impact": "Stops playback in the desktop app",
   "context": "SYSTEM",
   "architecture": "64-bit"

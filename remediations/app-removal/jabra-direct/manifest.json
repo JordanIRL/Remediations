@@ -1,7 +1,7 @@
 {
   "name": "Remove Jabra Direct",
   "category": "App removal",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "impact": "Removes headset management tools",
   "context": "SYSTEM",
   "architecture": "64-bit"

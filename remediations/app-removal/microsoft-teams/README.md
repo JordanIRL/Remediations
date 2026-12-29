@@ -1,6 +1,6 @@
 # Remove Microsoft Teams
 
-Remove matching Windows installations across the device and individual profiles, including copies installed by Intune. [Packwright](https://github.com/JordanIRL/packwright) generated these scripts from Microsoft Teams 26334.1708.5530.6563. There is no version threshold.
+[Packwright](https://github.com/JordanIRL/packwright) generated these scripts from **Teams 26334.1708.5530.6563**. Package **v2.0.0** targets all matching versions, including installations deployed by Intune.
 
 > [!WARNING]
 > This is a device-wide removal. It can affect active calls and meetings and remove the provisioned copy that Windows uses for new profiles. Confirm users have another way to join meetings before the pilot.
@@ -9,23 +9,25 @@ Remove matching Windows installations across the device and individual profiles,
 
 ## What it detects
 
-Targets the **MSTeams** MSIX package across user accounts and the matching provisioned package. The package has no classic Teams EXE or MSI rules. The Teams Machine-Wide Installer, Teams Meeting Add-in and separately named VDI plug-ins are outside its scope.
+- **Installed and provisioned MSIX packages** — `MSTeams`.
 
-Detection checks the package name in the all-users inventory and the display name in the online provisioning inventory. It can count a single Teams version twice if both inventories contain it. The count does not represent the number of people using Teams.
+The package has no classic Teams EXE or MSI rules. The Teams Machine-Wide Installer, Teams Meeting Add-in and separately named VDI plug-ins are outside its scope.
+
+The script checks installed packages for all users and the provisioning list for new profiles. It can count the same version in both places. No desktop EXE or MSI registration triggers removal.
 
 ## What changes
 
-- **Existing users.** The script asks Windows to remove the matching package for all users. If that request fails, it can retry for individual users identified in the package registration.
-- **New users.** It also removes matching provisioning from the online Windows image. Check required app assignments or other automation that could restore it.
-- **Verification.** Both inventories are scanned again. Entries where every reported user state is pending removal can be skipped. The script does not check for active meetings.
+The script can forcibly close `ms-teams.exe`, `ms-teamsupdate.exe`, `msteams_autostarter.exe`, `Teams.exe`. A device-wide removal can affect other sessions.
 
-The MSIX removal runs as SYSTEM. It does not depend on the temporary user task used for desktop EXE installations.
+Processes running from a matching installation folder can also be stopped, even if removal later fails.
+
+For MSIX, SYSTEM requests removal for all users and removes matching provisioning for new users. Windows can report pending removals until the next sign-in. Check both inventories independently.
 
 ## Pilot in Intune
 
-1. Review required app deployments and exclusions to avoid a reinstall cycle. Upload [Detect.ps1](Detect.ps1) alone to a test group. Include a device where the application should stay absent.
-2. Review matches and scan warnings. Add [Remediate.ps1](Remediate.ps1) from the same package version when ready. Schedule disruptive changes during a maintenance window.
-3. Review the output and run detection again. Review both user registrations and provisioning, including on shared devices.
+1. Check for required deployments that could reinstall the app. Upload [Detect.ps1](Detect.ps1) alone to a test group. Include a device you expect to stay unchanged.
+2. Review the matched applications and any scan warnings. Add [Remediate.ps1](Remediate.ps1) from the same package version during a maintenance window.
+3. Review the output and run detection again before expanding the assignment.
 
 | Intune setting | Value |
 | --- | --- |
@@ -33,7 +35,7 @@ The MSIX removal runs as SYSTEM. It does not depend on the temporary user task u
 | Run in 64-bit PowerShell | Yes |
 | Enforce script signature check | No for the supplied unsigned files. Follow your organisation's signing policy. |
 
-Detection returns `1` for a match, `0` for no match in the locations checked and `2` for a recorded scan problem without a match or invalid context. Only `1` triggers remediation. A nonzero remediation exit code needs investigation.
+Detection returns `1` for a match, `0` for no match in the locations checked and `2` for a recorded scan problem without a match or invalid context. Only `1` triggers remediation. Investigate nonzero remediation results, including pending removals and cleanup failures.
 
 ## Verification and recovery
 
@@ -45,30 +47,29 @@ To recover, remove the assignment first. Redeploy the approved Teams client, res
 <summary><strong>Logs and privacy</strong></summary>
 
 - Device log — `%ProgramData%\Microsoft\IntuneManagementExtension\Logs\Packwright-Remove-Teams.log`
-- Profile log — `%LOCALAPPDATA%\Packwright\Logs\Packwright-Remove-Teams.log`
 
-Local logs can include profile paths, account identifiers and uninstall arguments. Errors in Intune can include user security identifiers and paths. Review your organisation's data handling requirements and keep identifiable diagnostics and publishing results private.
+Local logs can include profile paths, account identifiers and uninstall arguments. Errors in Intune can include user security identifiers and paths. Keep identifiable diagnostics and publishing results private.
 
 </details>
 
 <details>
 <summary><strong>Why are the scripts large?</strong></summary>
 
-Both scripts include discovery code so each can check device state independently. This Packwright template includes desktop installer and user-task functions, but only MSIX rules are configured here. The scripts contain no installer binaries.
+Both endpoint scripts run independently. They include the same discovery logic so the remediation can check the device again. The shared template also handles permissions, profile tasks, MSIX, timeouts, retries and cleanup. It includes no installer binaries.
 
 </details>
 
 <details>
 <summary><strong>Optional publishing helper</strong></summary>
 
-Manual upload needs only the two endpoint scripts. The [publishing helper](https://github.com/JordanIRL/Remediations/blob/microsoft-teams-v1.0.0/remediations/app-removal/microsoft-teams/Publish-Remediation.ps1) is available separately. Keep it alongside both scripts from the same release and run it only on an administrator's workstation. It uses Microsoft.Graph.Authentication 2.34.0 or later and requests delegated `DeviceManagementScripts.ReadWrite.All`.
+Manual upload needs only the two endpoint scripts. The separate [publishing helper](https://github.com/JordanIRL/Remediations/blob/microsoft-teams-v2.0.0/remediations/app-removal/microsoft-teams/Publish-Remediation.ps1) uses the Intune display name **Remove Teams**. Keep it alongside both scripts from this release and run it only on an administrator's workstation. It uses Microsoft.Graph.Authentication 2.34.0 or later and requests delegated `DeviceManagementScripts.ReadWrite.All`.
 
-Check the tenant before publishing. Without an update ID the helper creates an unassigned package. It can overwrite the first accessible update ID without checking the display name, retaining existing assignments. Missing or malformed IDs can create a new package. Keep `Publish-Result.json` private.
+Check the tenant, target ID and existing assignments first. The helper can overwrite the first accessible update ID without comparing display names. Existing assignments remain active. Missing, malformed or unmatched IDs can create an unassigned package. Keep `Publish-Result.json` private.
 
 </details>
 
 ## Validation
 
-Offline tests used simulated MSIX inventories and mocked removal commands. They covered installed, provisioned, combined, absent and pending-removal states plus per-user fallback. Live Intune deployment and removal remain unverified.
+Offline checks covered PowerShell syntax, a clean scan, a simulated scan failure and matching registrations. MSIX tests simulated installed and provisioned copies, removal requests and a rescan. Live Intune deployment, end-to-end removal and recovery remain unverified.
 
-[Microsoft Teams removal guidance](https://learn.microsoft.com/en-us/microsoftteams/teams-client-uninstall) · [Deployment guide](https://github.com/JordanIRL/Remediations/blob/main/docs/deployment.md) · [Microsoft Intune Remediations](https://learn.microsoft.com/en-us/intune/device-management/tools/deploy-remediations)
+[Deployment guide](https://github.com/JordanIRL/Remediations/blob/main/docs/deployment.md) · [Microsoft Intune Remediations](https://learn.microsoft.com/en-us/intune/device-management/tools/deploy-remediations)

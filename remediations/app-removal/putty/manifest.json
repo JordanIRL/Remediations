@@ -1,0 +1,8 @@
+{
+  "name": "Remove PuTTY",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can interrupt terminal and SSH sessions",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

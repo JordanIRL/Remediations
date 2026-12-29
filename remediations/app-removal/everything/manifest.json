@@ -1,0 +1,8 @@
+{
+  "name": "Remove Everything",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Removes the file search utility",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

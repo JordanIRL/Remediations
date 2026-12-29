@@ -1,7 +1,7 @@
 {
   "name": "Remove Microsoft OneDrive",
   "category": "App removal",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "impact": "Stops file synchronisation",
   "context": "SYSTEM",
   "architecture": "64-bit"

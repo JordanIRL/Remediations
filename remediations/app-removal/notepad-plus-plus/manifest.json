@@ -1,7 +1,7 @@
 {
   "name": "Remove Notepad++",
   "category": "App removal",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "impact": "Closes editors with unsaved tabs",
   "context": "SYSTEM",
   "architecture": "64-bit"

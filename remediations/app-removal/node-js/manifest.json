@@ -1,0 +1,8 @@
+{
+  "name": "Remove Node.js",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can break builds and local services",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

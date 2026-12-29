@@ -1,7 +1,7 @@
 {
   "name": "Remove Google Chrome",
   "category": "App removal",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "impact": "Closes browser windows and web apps",
   "context": "SYSTEM",
   "architecture": "64-bit"

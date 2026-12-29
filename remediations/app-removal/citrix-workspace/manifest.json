@@ -1,8 +1,8 @@
 {
   "name": "Remove Citrix Workspace",
   "category": "App removal",
-  "version": "1.0.0",
-  "impact": "Closes sessions and removes plug-ins",
+  "version": "2.0.0",
+  "impact": "Can disconnect active Citrix sessions",
   "context": "SYSTEM",
   "architecture": "64-bit"
 }

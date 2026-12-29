@@ -1,0 +1,8 @@
+{
+  "name": "Remove Python (desktop)",
+  "category": "App removal",
+  "version": "1.0.0",
+  "impact": "Can remove multiple Python versions",
+  "context": "SYSTEM",
+  "architecture": "64-bit"
+}

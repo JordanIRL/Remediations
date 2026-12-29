@@ -19,7 +19,7 @@ $scope = 'All'
 
 # Match the product name and publisher. A missing publisher needs independent evidence.
 $nameRules = @(
-    @{ Pattern = '^Google Chrome(?:\s*(?:\u00AE|\u2122|\(R\)|\(TM\)))?(?:(?:[\s_-]+\(?|\()(?:v(?:ersion)?\.?\s*)?(?<number>\d+(?:\.\d+)*)\)?|\s*\(?(?:x86|x64|amd64|arm64|(?:32|64)[ -]?bit)(?:[\s,]+(?:x86|x64|amd64|arm64|(?:32|64)[ -]?bit))?(?:\s+(?:edition|[A-Za-z]{2,3}-[A-Za-z]{2,4}|[A-Za-z]{2}(?=\))))?\)?(?:[\s_-]+\(?|\()(?:v(?:ersion)?\.?\s*)?(?<number>\d+(?:\.\d+)*)\)?)?(?:(?:[\s_-]+\(?(?:LTSR|LTS|ESR|CR|CU\d+|SP\d+|Update\s+\d+|Hotfix\s+\d+|R\d+)\)?)+)?(?:\s*\(?(?:x86|x64|amd64|arm64|(?:32|64)[ -]?bit)(?:[\s,]+(?:x86|x64|amd64|arm64|(?:32|64)[ -]?bit))?(?:\s+(?:edition|[A-Za-z]{2,3}-[A-Za-z]{2,4}|[A-Za-z]{2}(?=\))))?\)?)?(?: +\((?:User|Machine|System|All Users)\))?$'; Publisher = '^\s*Google(?:[\s,]+(?:Inc(?:orporated)?|Corp(?:oration)?|L(?:td|imited)|LLC|GmbH|AG|AB|Co|Company|S\.?A\.?|B\.?V\.?|N\.?V\.?|UAB|Pte\.?|Pty\.?|PLC|SE|Oy|S\.?r\.?l\.?|A/S)\.?){0,3}\s*$'; Type = ''; Arguments = $null; AdditionalArguments = '' }
+    @{ Pattern = '^Google Chrome(?:\s*(?:\u00AE|\u2122|\(R\)|\(TM\)))?(?:(?:[\s_-]+\(?|\()(?:v(?:ersion)?\.?\s*)?(?<number>\d+(?:\.\d+)*)\)?|(?:\s*-\s*|\s*)\(?(?<![A-Za-z0-9])(?:x86|x64|amd64|arm64|(?:32|64)[ -]?bit)(?:[\s,]+(?:x86|x64|amd64|arm64|(?:32|64)[ -]?bit))?(?:\s+(?:edition|[A-Za-z]{2,3}-[A-Za-z]{2,4}|[A-Za-z]{2}(?=\))))?\)?(?:[\s_-]+\(?|\()(?:v(?:ersion)?\.?\s*)?(?<number>\d+(?:\.\d+)*)\)?)?(?:(?:[\s_-]+\(?(?:LTSR|LTS|ESR|CR|CU\d+|SP\d+|Update\s+\d+|Hotfix\s+\d+|R\d+)\)?)+)?(?:(?:\s*-\s*|\s*)\(?(?<![A-Za-z0-9])(?:x86|x64|amd64|arm64|(?:32|64)[ -]?bit)(?:[\s,]+(?:x86|x64|amd64|arm64|(?:32|64)[ -]?bit))?(?:\s+(?:edition|[A-Za-z]{2,3}-[A-Za-z]{2,4}|[A-Za-z]{2}(?=\))))?\)?)?(?: +\((?:Current +user|Per[- ]?user|Per[- ]?machine|User|Machine|System|All +Users)(?:,?\s*(?:x86|x64|amd64|arm64|(?:32|64)[ -]?bit))?\))?$'; Publisher = '^\s*Google(?:[\s,]+(?:Inc(?:orporated)?|Corp(?:oration)?|L(?:td|imited)|LLC|GmbH|AG|AB|Co|Company|S\.?A\.?|B\.?V\.?|N\.?V\.?|UAB|Pte\.?|Pty\.?|PLC|SE|Oy|S\.?r\.?l\.?|A/S)\.?){0,3}\s*$'; Type = ''; Arguments = '--uninstall --system-level --force-uninstall'; AdditionalArguments = ''; MsiAdditionalArguments = '' }
 )
 
 # Windows Installer product codes, and upgrade codes in the packed form Windows Installer keeps them in.
@@ -38,14 +38,16 @@ $processNames = @('chrome')
 $protectedProcesses = @('powershell', 'pwsh', 'conhost', 'msiexec', 'IntuneManagementExtension', 'AgentExecutor', 'csrss', 'lsass', 'svchost', 'winlogon', 'services', 'smss', 'wininit', 'explorer', 'taskhostw', 'sihost', 'dwm', 'cmd', 'system', 'registry', 'rundll32', 'dllhost', 'wscript', 'cscript')
 $uninstallMinutes = 15
 $removalWaitMinutes = 5
+$msiBusyWaitMinutes = 5
 $doneExitCodes = @(0, 1641, 3010)
 
 $ErrorActionPreference = 'Stop'
 
-# Intune runs remediation scripts in 32-bit PowerShell unless told otherwise, which sees another registry and Program Files.
-if ([System.Environment]::Is64BitOperatingSystem -and ![System.Environment]::Is64BitProcess)
+# Run in 64-bit Windows PowerShell 5.1 (not 32-bit WOW64 or PowerShell 7 Core, where DISM/Appx cmdlets can stall).
+if ($PSCommandPath -and (([System.Environment]::Is64BitOperatingSystem -and ![System.Environment]::Is64BitProcess) -or ($PSVersionTable.PSEdition -and $PSVersionTable.PSEdition -ne 'Desktop')))
 {
-    $powerShell = Join-Path -Path $env:WINDIR -ChildPath 'SysNative\WindowsPowerShell\v1.0\powershell.exe'
+    $psSubPath = if ([System.Environment]::Is64BitOperatingSystem -and ![System.Environment]::Is64BitProcess) { 'SysNative\WindowsPowerShell\v1.0\powershell.exe' } else { 'System32\WindowsPowerShell\v1.0\powershell.exe' }
+    $powerShell = Join-Path -Path $env:WINDIR -ChildPath $psSubPath
     $forwardArgs = [System.Collections.Generic.List[string]]::new()
     foreach ($entry in $PSBoundParameters.GetEnumerator())
     {
@@ -157,13 +159,13 @@ function Get-UserHive
                 if (!(Test-Path -LiteralPath $profilePath -PathType Container -ErrorAction Stop)) { continue }
 
                 $liveRoot = "Registry::HKEY_USERS\$sid"
+                $hiveFile = Join-Path -Path $profilePath -ChildPath 'NTUSER.DAT'
                 if (Test-Path -LiteralPath $liveRoot -ErrorAction Stop)
                 {
-                    [pscustomobject]@{ Sid = $sid; ProfilePath = $profilePath; Root = $liveRoot; HiveFile = $null; Loaded = $false; MountName = $null; HasLeftovers = $false }
+                    [pscustomobject]@{ Sid = $sid; ProfilePath = $profilePath; Root = $liveRoot; HiveFile = $hiveFile; Loaded = $false; MountName = $null; HasLeftovers = $false }
                 }
                 else
                 {
-                    $hiveFile = Join-Path -Path $profilePath -ChildPath 'NTUSER.DAT'
                     if (!(Test-Path -LiteralPath $hiveFile -PathType Leaf -ErrorAction Stop))
                     {
                         if ($canLog) { Write-Log "Skipped profile $sid because NTUSER.DAT is missing in $profilePath." }
@@ -420,6 +422,11 @@ function Get-InstalledCopy($Hives)
         $hive = $place.Hive
         $root = $place.Root
         $mountedHere = $false
+        if ($hive -and $root -and !$hive.Loaded -and $hive.HiveFile -and !(Test-Path -LiteralPath $root -ErrorAction SilentlyContinue))
+        {
+            $hive.Root = $null
+            $root = $null
+        }
         if ($hive -and !$root)
         {
             if (!(Mount-UserHive -Hive $hive)) { continue }
@@ -525,9 +532,30 @@ function Get-InstalledMsix
     }
     catch
     {
-        if ($scope -eq 'All')
+        $scanProblems.Add("Could not enumerate provisioned MSIX packages: $($_.Exception.Message)")
+        if ($scope -eq 'User') { return }
+    }
+
+    if ($scope -eq 'All' -and $null -ne $provisionedList)
+    {
+        foreach ($prov in $provisionedList)
         {
-            $scanProblems.Add("Could not enumerate provisioned MSIX packages: $($_.Exception.Message)")
+            $parts = ([string]$prov.PackageName).Split('_')
+            $provFamily = if ($parts.Count -ge 2) { "$($parts[0])_$($parts[-1])" } else { '' }
+            $matched = $false
+            foreach ($pattern in $targets)
+            {
+                if ($prov.DisplayName -like $pattern -or $prov.PackageName -like $pattern -or ($provFamily -and $provFamily -like $pattern)) { $matched = $true; break }
+            }
+            if (!$matched) { continue }
+            [pscustomobject]@{
+                Name = [string]$prov.DisplayName
+                Version = [string]$prov.Version
+                PackageFullName = [string]$prov.PackageName
+                Kind = 'Provisioned'
+                Scope = 'Machine'
+                UserSid = $null
+            }
         }
     }
 
@@ -557,6 +585,7 @@ function Get-InstalledMsix
                         Name = [string]$pkg.Name
                         Version = [string]$pkg.Version
                         PackageFullName = [string]$pkg.PackageFullName
+                        InstallLocation = [string]$pkg.InstallLocation
                         Kind = 'Appx'
                         Scope = 'User'
                         UserSid = $sid
@@ -582,6 +611,7 @@ function Get-InstalledMsix
                     Name = [string]$pkg.Name
                     Version = [string]$pkg.Version
                     PackageFullName = [string]$pkg.PackageFullName
+                    InstallLocation = [string]$pkg.InstallLocation
                     Kind = 'Appx'
                     Scope = 'AllUsers'
                     UserSid = $null
@@ -591,27 +621,6 @@ function Get-InstalledMsix
         }
     }
     catch { $scanProblems.Add("Could not enumerate MSIX packages: $($_.Exception.Message)") }
-
-    if ($scope -eq 'All' -and $null -ne $provisionedList)
-    {
-        foreach ($prov in $provisionedList)
-        {
-            $matched = $false
-            foreach ($pattern in $targets)
-            {
-                if ($prov.DisplayName -like $pattern -or $prov.PackageName -like $pattern) { $matched = $true; break }
-            }
-            if (!$matched) { continue }
-            [pscustomobject]@{
-                Name = [string]$prov.DisplayName
-                Version = [string]$prov.Version
-                PackageFullName = [string]$prov.PackageName
-                Kind = 'Provisioned'
-                Scope = 'Machine'
-                UserSid = $null
-            }
-        }
-    }
 }
 
 function Get-CopyName($Copy)
@@ -706,17 +715,33 @@ function Split-ArgumentTokens([System.String]$Arguments)
     return @($tokens)
 }
 
+function Test-HasUninstallVerb([System.String]$Arguments)
+{
+    foreach ($tok in @(Split-ArgumentTokens $Arguments))
+    {
+        if ($tok -match '(?i)^(?:--uninstall|/uninstall|-uninstall|uninstall|--remove|/remove|-removeonly|/removeonly|-uninst|/uninst|[-/][xu])$') { return $true }
+    }
+    return $false
+}
+
 function Merge-UninstallArguments([System.String]$ExistingArgs, [System.String]$RuleArgs, [switch]$UserScope)
 {
     $ruleTokens = @(Split-ArgumentTokens $RuleArgs | Where-Object { !$UserScope -or ($_ -notmatch '(?i)^(?:/allusers|--system-level)$') })
     $existingTokens = @(Split-ArgumentTokens $ExistingArgs)
+    $verbPattern = '(?i)^(?:--uninstall|/uninstall|-uninstall|uninstall|--remove|/remove|-removeonly|/removeonly|-uninst|/uninst)$'
+    $ruleVerbs = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($tok in $ruleTokens)
+    {
+        if ($tok -match $verbPattern) { $null = $ruleVerbs.Add($tok) }
+    }
     $preserved = [System.Collections.Generic.List[string]]::new()
     $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 
     foreach ($tok in $existingTokens)
     {
         if ($UserScope -and $tok -match '(?i)^(?:/allusers|--system-level)$') { continue }
-        if ($tok -match '(?i)^(?:/currentuser|/allusers|--user-level|--system-level|--uninstall|/uninstall|uninstall|--remove|/remove|-removeonly|/removeonly|/cleanup|-cleanup|-runfromtemp|/runfromtemp|-uninst|/uninst|--force-uninstall|--multi-install|--chrome|--brave|--vivaldi|--verbose-logging|[-/][xu]|[-/]l0x[0-9a-f]+)$')
+        if ($ruleVerbs.Count -gt 0 -and $tok -match $verbPattern -and !$ruleVerbs.Contains($tok)) { continue }
+        if ($tok -match '(?i)^(?:/currentuser|/allusers|--user-level|--system-level|--uninstall|/uninstall|-uninstall|uninstall|--remove|/remove|-removeonly|/removeonly|--full|--shadow|--shadowed|/cleanup|-cleanup|-runfromtemp|/runfromtemp|-uninst|/uninst|--force-uninstall|--multi-install|--chrome|--brave|--vivaldi|--verbose-logging|[-/][xu]|[-/]l0x[0-9a-f]+)$')
         {
             if ($seen.Add($tok)) { $preserved.Add($tok) }
         }
@@ -731,6 +756,44 @@ function Merge-UninstallArguments([System.String]$ExistingArgs, [System.String]$
         Merged = ($preserved -join ' ').Trim()
         PlainRule = ($ruleTokens -join ' ').Trim()
     }
+}
+
+function Test-WindowsInstallerBusy
+{
+    $msiMutex = $null
+    try
+    {
+        $msiMutex = [System.Threading.Mutex]::OpenExisting('Global\_MSIExecute')
+        return $true
+    }
+    catch [System.UnauthorizedAccessException]
+    {
+        return $true
+    }
+    catch [System.Threading.WaitHandleCannotBeOpenedException]
+    {
+        return $false
+    }
+    catch
+    {
+        return $false
+    }
+    finally
+    {
+        if ($msiMutex) { $msiMutex.Dispose() }
+    }
+}
+
+function Test-MsixInstallLocation([System.String]$Folder)
+{
+    if (!$Folder -or $Folder -match '\\\.\.?(\\|$)') { return $false }
+    $trimmed = $Folder.Trim().Trim('"').TrimEnd('\')
+    $winAppsRoot = if ($env:ProgramFiles) { (Join-Path -Path $env:ProgramFiles -ChildPath 'WindowsApps').TrimEnd('\') } else { '' }
+    if (!$winAppsRoot) { return $false }
+    $prefix = $winAppsRoot + '\'
+    if (!$trimmed.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { return $false }
+    $relative = $trimmed.Substring($prefix.Length).TrimEnd('\')
+    return [bool]($relative -and $relative -notmatch '\\' -and $relative -notmatch '^(?i)(?:Deleted|DeletedAllUserPackages|Mutable|MutableBackup)$')
 }
 
 function Test-UserFolder([System.String]$Folder, [System.String]$ProfilePath)
@@ -994,7 +1057,26 @@ function Invoke-Uninstall($Copy)
     elseif ($ProfileOwner) { throw 'A profile task cannot uninstall a machine installation.' }
 
     $additional = if ($Copy.Rule) { [string]$Copy.Rule.AdditionalArguments } else { '' }
-    $msiAdditional = if ($Copy.Rule -and $Copy.Rule.Type -ne 'EXE') { [string]$Copy.Rule.AdditionalArguments } else { '' }
+    if ($Copy.Hive -and $additional)
+    {
+        $additional = (@(Split-ArgumentTokens $additional | Where-Object { $_ -notmatch '(?i)^(?:/allusers|--system-level)$' }) -join ' ').Trim()
+    }
+    $msiAdditional = if ($Copy.Rule -and ($Copy.Rule -is [System.Collections.IDictionary]) -and $Copy.Rule.Contains('MsiAdditionalArguments'))
+    {
+        [string]$Copy.Rule['MsiAdditionalArguments']
+    }
+    elseif ($Copy.Rule -and $Copy.Rule.PSObject.Properties['MsiAdditionalArguments'])
+    {
+        [string]$Copy.Rule.MsiAdditionalArguments
+    }
+    elseif ($Copy.Rule -and $Copy.Rule.Type -ne 'EXE')
+    {
+        [string]$Copy.Rule.AdditionalArguments
+    }
+    else
+    {
+        ''
+    }
     if ($Copy.Msi -and $Copy.Code -match '^\{[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}$')
     {
         return Start-Uninstaller -FilePath "$env:WINDIR\System32\msiexec.exe" -Arguments ("/x $($Copy.Code) /qn /norestart REBOOT=ReallySuppress $msiAdditional").Trim()
@@ -1010,14 +1092,31 @@ function Invoke-Uninstall($Copy)
         $candidates.Add([pscustomobject]@{ CommandLine = [string]$Copy.UninstallString; Mode = 'Merge' })
         if ($Copy.Rule -and $Copy.Rule.Arguments)
         {
-            $candidates.Add([pscustomobject]@{ CommandLine = [string]$Copy.UninstallString; Mode = 'Replace' })
+            $uninstCmd = Split-Command ([string]$Copy.UninstallString)
+            if (!(Test-HasUninstallVerb $uninstCmd.Arguments) -or (Test-HasUninstallVerb ([string]$Copy.Rule.Arguments)))
+            {
+                $candidates.Add([pscustomobject]@{ CommandLine = [string]$Copy.UninstallString; Mode = 'Replace' })
+            }
         }
     }
     if ($Copy.Rule -and $Copy.Rule.Arguments)
     {
-        if ($Copy.BundleCachePath) { $candidates.Add([pscustomobject]@{ CommandLine = '"' + $Copy.BundleCachePath.Trim('"') + '"'; Mode = 'Replace' }) }
+        $ruleHasVerb = Test-HasUninstallVerb ([string]$Copy.Rule.Arguments)
+        if ($Copy.BundleCachePath)
+        {
+            $bundleLine = '"' + $Copy.BundleCachePath.Trim('"') + '"'
+            if ($ruleHasVerb)
+            {
+                $candidates.Add([pscustomobject]@{ CommandLine = $bundleLine; Mode = 'Replace' })
+            }
+            else
+            {
+                # WiX Burn bundles treat silent switches without /uninstall as install/repair.
+                $candidates.Add([pscustomobject]@{ CommandLine = "$bundleLine /uninstall"; Mode = 'Merge' })
+            }
+        }
         $cache = Get-BundleFolder $Copy
-        if ($cache -and $bundleFile -match '^[^\\/:]+\.exe$') { $candidates.Add([pscustomobject]@{ CommandLine = '"' + $cache + '\' + $bundleFile + '"'; Mode = 'Replace' }) }
+        if ($cache -and $bundleFile -match '^[^\\/:]+\.exe$' -and $ruleHasVerb) { $candidates.Add([pscustomobject]@{ CommandLine = '"' + $cache + '\' + $bundleFile + '"'; Mode = 'Replace' }) }
     }
     $attempted = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $last = $null
@@ -1061,6 +1160,19 @@ function Invoke-Uninstall($Copy)
                     Write-Log "Skipped interactive rundll32 uninstaller without silent switches: $file"
                     $skippedInteractive = $true
                     continue
+                }
+                if ($candidate.Mode -eq 'Quiet' -and !$isRundll)
+                {
+                    $hasRestartSwitch = ($baseArgs -match '(?i)(?:^|\s)(?:/norestart|/noreboot|/promptrestart|REBOOT=)') -or ($additional -match '(?i)(?:^|\s)(?:/norestart|/noreboot|/promptrestart|REBOOT=)')
+                    if (!$hasRestartSwitch)
+                    {
+                        $isBurnQuiet = ($baseArgs -match '(?i)(?:^|\s)/uninstall(?:\s|$)') -and ($baseArgs -match '(?i)(?:^|\s)/q(?:uiet)?(?:\s|$)')
+                        $ruleWantsNoRestart = $hasRuleArgs -and ([string]$Copy.Rule.Arguments -match '(?i)(?:^|\s)/norestart(?:\s|$)')
+                        if ($isBurnQuiet -or $ruleWantsNoRestart)
+                        {
+                            $baseArgs = "$baseArgs /norestart".Trim()
+                        }
+                    }
                 }
             }
             elseif ($hasRuleArgs)
@@ -1114,7 +1226,16 @@ function Remove-InstalledMsix($Package)
         if ($Package.Kind -eq 'Provisioned')
         {
             Write-Log "Removing provisioned MSIX package $($Package.PackageFullName)"
-            try { $null = Remove-AppxProvisionedPackage -Online -PackageName $Package.PackageFullName -ErrorAction Stop }
+            try
+            {
+                $provCmd = Get-Command -Name 'Remove-AppxProvisionedPackage' -ErrorAction SilentlyContinue
+                $provParams = @{ Online = $true; PackageName = $Package.PackageFullName; ErrorAction = 'Stop' }
+                if ($provCmd -and $provCmd.Parameters -and $provCmd.Parameters.ContainsKey('AllUsers'))
+                {
+                    $provParams['AllUsers'] = $true
+                }
+                $null = Remove-AppxProvisionedPackage @provParams
+            }
             catch
             {
                 # Removing the app for all users can take the provisioned package with it.
@@ -1130,8 +1251,37 @@ function Remove-InstalledMsix($Package)
             }
             catch
             {
+                $firstError = $_
+                $verifiedGone = $false
+                try
+                {
+                    $remainingPkg = @(Get-AppxPackage -AllUsers -ErrorAction Stop | Where-Object { $_.PackageFullName -eq $Package.PackageFullName })
+                    if ($remainingPkg.Count -eq 0)
+                    {
+                        $verifiedGone = $true
+                    }
+                    else
+                    {
+                        $hasActive = $false
+                        foreach ($rp in $remainingPkg)
+                        {
+                            if (!$rp.PSObject.Properties['PackageUserInformation'] -or @($rp.PackageUserInformation | Where-Object { !$_ -or [string]$_.InstallState -notlike '*pending removal*' }).Count -gt 0)
+                            {
+                                $hasActive = $true
+                                break
+                            }
+                        }
+                        if (!$hasActive) { $verifiedGone = $true }
+                    }
+                }
+                catch { }
+                if ($verifiedGone)
+                {
+                    Write-Log "MSIX package $($Package.PackageFullName) is already absent or pending removal."
+                    return $true
+                }
                 $fallbackSids = if ($Package.PSObject.Properties['UserSids']) { @($Package.UserSids | Where-Object { $_ }) } else { @() }
-                if ($fallbackSids.Count -eq 0) { throw }
+                if ($fallbackSids.Count -eq 0) { throw $firstError }
                 foreach ($uSid in $fallbackSids)
                 {
                     Write-Log "Retrying MSIX removal of $($Package.PackageFullName) for user $uSid"
@@ -1244,7 +1394,7 @@ function Remove-Leftover([string]$Path)
 {
     try
     {
-        if ($Path -notmatch '^(Registry::HKEY_(LOCAL_MACHINE|CURRENT_USER|USERS|CLASSES_ROOT)|HKLM:|HKCU:)\\')
+        if ($Path -notmatch '^(Registry::HKEY_(LOCAL_MACHINE|CURRENT_USER|USERS|CLASSES_ROOT|CURRENT_CONFIG)|HKLM:|HKCU:)\\')
         {
             if ($Path -match '%[A-Za-z_][A-Za-z0-9_()\-\.]*%')
             {
@@ -1256,7 +1406,7 @@ function Remove-Leftover([string]$Path)
         }
         else
         {
-            if ($Path -match '^(?i)(?:Registry::HKEY_(?:LOCAL_MACHINE|CURRENT_USER|CLASSES_ROOT|USERS\\[^\\]+)|HKLM:|HKCU:)\\(?:SOFTWARE|SYSTEM|SAM|SECURITY|HARDWARE)(?:\\(?:Classes|Clients|Microsoft(?:\\Windows(?:\\CurrentVersion)?)?|Policies|RegisteredApplications|WOW6432Node(?:\\Microsoft(?:\\Windows(?:\\CurrentVersion)?)?)?))?\\?$')
+            if ($Path -match '^(?i)(?:Registry::HKEY_(?:LOCAL_MACHINE|CURRENT_USER|CLASSES_ROOT|CURRENT_CONFIG|USERS\\[^\\]+)|HKLM:|HKCU:)\\(?:SOFTWARE|SYSTEM|SAM|SECURITY|HARDWARE)(?:\\(?:Classes|Clients|Microsoft(?:\\Windows(?:\\CurrentVersion)?)?|Policies|RegisteredApplications|WOW6432Node(?:\\Microsoft(?:\\Windows(?:\\CurrentVersion)?)?)?))?\\?$')
             {
                 throw 'Refusing to remove a protected registry key.'
             }
@@ -1352,9 +1502,22 @@ function Remove-Shortcut([System.String]$ProfilePath, [System.String]$Folder)
             }
             foreach ($link in $links)
             {
-                try { $target = [System.String]$shell.CreateShortcut($link.FullName).TargetPath } catch { continue }
-                if (!$target.StartsWith($Folder + '\', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
                 if ($link.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+                $shortcut = $null
+                try
+                {
+                    $shortcut = $shell.CreateShortcut($link.FullName)
+                    $target = [System.String]$shortcut.TargetPath
+                }
+                catch { continue }
+                finally
+                {
+                    if ($shortcut -and [System.Runtime.InteropServices.Marshal]::IsComObject($shortcut))
+                    {
+                        try { $null = [System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) } catch { }
+                    }
+                }
+                if (!$target.StartsWith($Folder + '\', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
                 try
                 {
                     if ($link.Attributes -band [IO.FileAttributes]::ReadOnly)
@@ -1418,23 +1581,63 @@ function Remove-Copy($Copy)
     $within = if ($Copy.Hive) { $Copy.Hive.ProfilePath } else { $null }
     Stop-AppProcess -Within $within -Folder $(if ($ownFolder) { $folder } else { $null })
 
-    for ($attempt = 1; $attempt -le 3; $attempt++)
+    $maxBusySeconds = $msiBusyWaitMinutes * 60
+    $busyWaited = 0
+    $loggedBusyWait = $false
+    $exitCode = $null
+    $usesMsi = [bool]$Copy.Msi -or ([string]$Copy.QuietUninstallString -match '(?i)(^|\\|")msiexec(\.exe)?\b') -or ([string]$Copy.UninstallString -match '(?i)(^|\\|")msiexec(\.exe)?\b')
+    while ($true)
     {
+        if ($usesMsi)
+        {
+            while ($busyWaited -lt $maxBusySeconds -and (Test-WindowsInstallerBusy))
+            {
+                if (!$loggedBusyWait)
+                {
+                    Write-Log "Windows Installer is busy. Waiting up to $msiBusyWaitMinutes minutes for the other installation to finish."
+                    $loggedBusyWait = $true
+                }
+                Start-Sleep -Seconds 10
+                $busyWaited += 10
+            }
+        }
         $exitCode = Invoke-Uninstall -Copy $Copy
-        if ($exitCode -ne 1618 -or $attempt -eq 3) { break }
-        Write-Log 'Windows Installer is busy. Retrying in ten seconds.'
+        if ($exitCode -ne 1618 -or $busyWaited -ge $maxBusySeconds) { break }
+        if (!$loggedBusyWait)
+        {
+            Write-Log "Windows Installer is busy. Waiting up to $msiBusyWaitMinutes minutes for the other installation to finish."
+            $loggedBusyWait = $true
+        }
         Start-Sleep -Seconds 10
+        $busyWaited += 10
+        while ($busyWaited -lt $maxBusySeconds -and (Test-WindowsInstallerBusy))
+        {
+            Start-Sleep -Seconds 10
+            $busyWaited += 10
+        }
     }
     if ($null -eq $exitCode -or $doneExitCodes -notcontains $exitCode)
     {
-        Write-Log "Uninstall did not succeed for $(Get-CopyName $Copy) (exit code: $exitCode). Leaving cleanup for a later run."
-        if ($null -ne $exitCode) { Add-FailureReason "$(Get-CopyName $Copy) uninstaller exited with code $exitCode." }
+        if ($exitCode -eq 1618)
+        {
+            Write-Log "Windows Installer remained busy after waiting $msiBusyWaitMinutes minutes for $(Get-CopyName $Copy) (exit code: 1618). Leaving cleanup for a later run."
+            Add-FailureReason "$(Get-CopyName $Copy) uninstaller could not run because Windows Installer remained busy after waiting $msiBusyWaitMinutes minutes (exit 1618)."
+        }
+        else
+        {
+            Write-Log "Uninstall did not succeed for $(Get-CopyName $Copy) (exit code: $exitCode). Leaving cleanup for a later run."
+            if ($null -ne $exitCode) { Add-FailureReason "$(Get-CopyName $Copy) uninstaller exited with code $exitCode." }
+        }
         return $false
     }
 
     # A bootstrapper may return before its child finishes, which can take minutes for a big app. Never delete the registration to force success.
     # A copy of the uninstaller in the temporary folder may still delete files when the app is no longer listed.
-    for ($waited = 0; $waited -lt ($removalWaitMinutes * 60) -and ((Test-Path -LiteralPath $Copy.Key -ErrorAction Stop) -or (!$Copy.Msi -and (Get-Process | Where-Object { $_.Path -match '\\(~nsu[^\\]*\.tmp|_uninstall[0-9A-F]+)\\' }))); $waited += 5) { Start-Sleep -Seconds 5 }
+    if (Test-Path -LiteralPath $Copy.Key -ErrorAction Stop)
+    {
+        Write-Log "Waiting for $(Get-CopyName $Copy) to finish removing..."
+    }
+    for ($waited = 0; $waited -lt ($removalWaitMinutes * 60) -and ((Test-Path -LiteralPath $Copy.Key -ErrorAction Stop) -or (!$Copy.Msi -and ((Get-Process | Where-Object { $_.Path -match '\\(~nsu[^\\]*\.tmp|_uninstall[0-9A-F]+)\\' }) -or (Get-Process | Where-Object { $_.Path -match '\\_iu14D2N\.tmp$' })))); $waited += 5) { Start-Sleep -Seconds 5 }
     if (Test-Path -LiteralPath $Copy.Key -ErrorAction Stop)
     {
         Write-Log "Still in Installed apps: $(Get-CopyName $Copy)"
@@ -1600,7 +1803,7 @@ function Invoke-ProfileRemoval($Hive, [switch]$CleanupOnly, [int]$CopyCount = 1)
         [System.IO.File]::WriteAllBytes($helper, [System.IO.File]::ReadAllBytes($PSCommandPath))
 
         $copiesForBudget = [Math]::Max(1, $CopyCount)
-        $limitMinutes = [Math]::Min(55, (($uninstallMinutes + $removalWaitMinutes) * $copiesForBudget) + 3)
+        $limitMinutes = [Math]::Min(55, (($uninstallMinutes + $removalWaitMinutes + $msiBusyWaitMinutes) * $copiesForBudget) + 3)
 
         $scheduler = New-Object -ComObject 'Schedule.Service'
         $null = $scheduler.Connect()
@@ -1713,8 +1916,24 @@ function Invoke-ProfileRemoval($Hive, [switch]$CleanupOnly, [int]$CopyCount = 1)
                 try
                 {
                     $stagedFile = Join-Path $stage.FullName 'Remediate.ps1'
-                    if ([System.IO.File]::Exists($stagedFile)) { [System.IO.File]::Delete($stagedFile) }
-                    if ([System.IO.Directory]::Exists($stage.FullName)) { [System.IO.Directory]::Delete($stage.FullName) }
+                    if ([System.IO.File]::Exists($stagedFile))
+                    {
+                        $stagedAttrs = [System.IO.File]::GetAttributes($stagedFile)
+                        if ($stagedAttrs -band [IO.FileAttributes]::ReadOnly)
+                        {
+                            [System.IO.File]::SetAttributes($stagedFile, ($stagedAttrs -band (-bnot [IO.FileAttributes]::ReadOnly)))
+                        }
+                        [System.IO.File]::Delete($stagedFile)
+                    }
+                    if ([System.IO.Directory]::Exists($stage.FullName))
+                    {
+                        $dirAttrs = [System.IO.File]::GetAttributes($stage.FullName)
+                        if ($dirAttrs -band [IO.FileAttributes]::ReadOnly)
+                        {
+                            [System.IO.File]::SetAttributes($stage.FullName, ($dirAttrs -band (-bnot [IO.FileAttributes]::ReadOnly)))
+                        }
+                        [System.IO.Directory]::Delete($stage.FullName)
+                    }
                     break
                 }
                 catch
@@ -1893,10 +2112,20 @@ try
     if (!$CleanupOnly -and !$ProfileOwner -and $msixPackages.Count -gt 0)
     {
         $msixList = @(Get-InstalledMsix)
+        Write-Log "Found $($msixList.Count) MSIX package(s) of $appName."
         if ($msixList.Count -gt 0)
         {
-            Write-Log "Found $($msixList.Count) MSIX package(s) of $appName."
             Stop-AppProcess -Within $null -Folder $null
+            $seenMsixFolders = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+            foreach ($pkg in $msixList)
+            {
+                if ($pkg.Kind -ne 'Appx' -or !$pkg.PSObject.Properties['InstallLocation'] -or !$pkg.InstallLocation) { continue }
+                $msixFolder = ([string]$pkg.InstallLocation).Trim().Trim('"').TrimEnd('\')
+                if ((Test-MsixInstallLocation $msixFolder) -and $seenMsixFolders.Add($msixFolder))
+                {
+                    Stop-AppProcess -Within $null -Folder $msixFolder
+                }
+            }
         }
         foreach ($pkg in $msixList)
         {
@@ -1934,7 +2163,8 @@ try
         {
             $beforeCheck = $scanProblems.Count
             $machineLeft = @(Get-InstalledCopy -Hives @())
-            $cleanMachine = !$machineLeft.Count -and $scanProblems.Count -eq $beforeCheck
+            $machineMsixLeft = if ($msixPackages.Count -gt 0) { @(Get-InstalledMsix | Where-Object { $_.Scope -ne 'User' }) } else { @() }
+            $cleanMachine = !$machineLeft.Count -and !$machineMsixLeft.Count -and $scanProblems.Count -eq $beforeCheck
         }
         if ($cleanMachine)
         {
@@ -1946,6 +2176,10 @@ try
         {
             $inProfile = @($copies | Where-Object { $_.Hive -and $_.Hive.Sid -eq $hive.Sid })
             $onlyCleanup = !$inProfile.Count
+            if ($hive.Root -and !$hive.Loaded -and $hive.HiveFile -and !(Test-Path -LiteralPath $hive.Root -ErrorAction SilentlyContinue))
+            {
+                $hive.Root = $null
+            }
             $hasProfileLeftover = if ($hive.Root)
             {
                 Test-ProfileLeftover $hive

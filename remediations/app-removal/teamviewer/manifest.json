@@ -1,8 +1,8 @@
 {
   "name": "Remove TeamViewer",
   "category": "App removal",
-  "version": "1.0.0",
-  "impact": "Can disconnect remote support sessions",
+  "version": "2.0.0",
+  "impact": "Includes TeamViewer Remote",
   "context": "SYSTEM",
   "architecture": "64-bit"
 }

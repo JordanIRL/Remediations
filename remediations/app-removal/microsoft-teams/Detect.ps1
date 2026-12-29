@@ -30,10 +30,11 @@ $scanProblems = [System.Collections.Generic.List[string]]::new()
 
 $ErrorActionPreference = 'Stop'
 
-# Intune runs remediation scripts in 32-bit PowerShell unless told otherwise, which sees another registry and Program Files.
-if ([System.Environment]::Is64BitOperatingSystem -and ![System.Environment]::Is64BitProcess)
+# Run in 64-bit Windows PowerShell 5.1 (not 32-bit WOW64 or PowerShell 7 Core, where DISM/Appx cmdlets can stall).
+if ($PSCommandPath -and (([System.Environment]::Is64BitOperatingSystem -and ![System.Environment]::Is64BitProcess) -or ($PSVersionTable.PSEdition -and $PSVersionTable.PSEdition -ne 'Desktop')))
 {
-    $powerShell = Join-Path -Path $env:WINDIR -ChildPath 'SysNative\WindowsPowerShell\v1.0\powershell.exe'
+    $psSubPath = if ([System.Environment]::Is64BitOperatingSystem -and ![System.Environment]::Is64BitProcess) { 'SysNative\WindowsPowerShell\v1.0\powershell.exe' } else { 'System32\WindowsPowerShell\v1.0\powershell.exe' }
+    $powerShell = Join-Path -Path $env:WINDIR -ChildPath $psSubPath
     & $powerShell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $PSCommandPath
     exit $LASTEXITCODE
 }
@@ -119,13 +120,13 @@ function Get-UserHive
                 if (!(Test-Path -LiteralPath $profilePath -PathType Container -ErrorAction Stop)) { continue }
 
                 $liveRoot = "Registry::HKEY_USERS\$sid"
+                $hiveFile = Join-Path -Path $profilePath -ChildPath 'NTUSER.DAT'
                 if (Test-Path -LiteralPath $liveRoot -ErrorAction Stop)
                 {
-                    [pscustomobject]@{ Sid = $sid; ProfilePath = $profilePath; Root = $liveRoot; HiveFile = $null; Loaded = $false; MountName = $null; HasLeftovers = $false }
+                    [pscustomobject]@{ Sid = $sid; ProfilePath = $profilePath; Root = $liveRoot; HiveFile = $hiveFile; Loaded = $false; MountName = $null; HasLeftovers = $false }
                 }
                 else
                 {
-                    $hiveFile = Join-Path -Path $profilePath -ChildPath 'NTUSER.DAT'
                     if (!(Test-Path -LiteralPath $hiveFile -PathType Leaf -ErrorAction Stop))
                     {
                         if ($canLog) { Write-Log "Skipped profile $sid because NTUSER.DAT is missing in $profilePath." }
@@ -382,6 +383,11 @@ function Get-InstalledCopy($Hives)
         $hive = $place.Hive
         $root = $place.Root
         $mountedHere = $false
+        if ($hive -and $root -and !$hive.Loaded -and $hive.HiveFile -and !(Test-Path -LiteralPath $root -ErrorAction SilentlyContinue))
+        {
+            $hive.Root = $null
+            $root = $null
+        }
         if ($hive -and !$root)
         {
             if (!(Mount-UserHive -Hive $hive)) { continue }
@@ -487,9 +493,30 @@ function Get-InstalledMsix
     }
     catch
     {
-        if ($scope -eq 'All')
+        $scanProblems.Add("Could not enumerate provisioned MSIX packages: $($_.Exception.Message)")
+        if ($scope -eq 'User') { return }
+    }
+
+    if ($scope -eq 'All' -and $null -ne $provisionedList)
+    {
+        foreach ($prov in $provisionedList)
         {
-            $scanProblems.Add("Could not enumerate provisioned MSIX packages: $($_.Exception.Message)")
+            $parts = ([string]$prov.PackageName).Split('_')
+            $provFamily = if ($parts.Count -ge 2) { "$($parts[0])_$($parts[-1])" } else { '' }
+            $matched = $false
+            foreach ($pattern in $targets)
+            {
+                if ($prov.DisplayName -like $pattern -or $prov.PackageName -like $pattern -or ($provFamily -and $provFamily -like $pattern)) { $matched = $true; break }
+            }
+            if (!$matched) { continue }
+            [pscustomobject]@{
+                Name = [string]$prov.DisplayName
+                Version = [string]$prov.Version
+                PackageFullName = [string]$prov.PackageName
+                Kind = 'Provisioned'
+                Scope = 'Machine'
+                UserSid = $null
+            }
         }
     }
 
@@ -519,6 +546,7 @@ function Get-InstalledMsix
                         Name = [string]$pkg.Name
                         Version = [string]$pkg.Version
                         PackageFullName = [string]$pkg.PackageFullName
+                        InstallLocation = [string]$pkg.InstallLocation
                         Kind = 'Appx'
                         Scope = 'User'
                         UserSid = $sid
@@ -544,6 +572,7 @@ function Get-InstalledMsix
                     Name = [string]$pkg.Name
                     Version = [string]$pkg.Version
                     PackageFullName = [string]$pkg.PackageFullName
+                    InstallLocation = [string]$pkg.InstallLocation
                     Kind = 'Appx'
                     Scope = 'AllUsers'
                     UserSid = $null
@@ -553,27 +582,6 @@ function Get-InstalledMsix
         }
     }
     catch { $scanProblems.Add("Could not enumerate MSIX packages: $($_.Exception.Message)") }
-
-    if ($scope -eq 'All' -and $null -ne $provisionedList)
-    {
-        foreach ($prov in $provisionedList)
-        {
-            $matched = $false
-            foreach ($pattern in $targets)
-            {
-                if ($prov.DisplayName -like $pattern -or $prov.PackageName -like $pattern) { $matched = $true; break }
-            }
-            if (!$matched) { continue }
-            [pscustomobject]@{
-                Name = [string]$prov.DisplayName
-                Version = [string]$prov.Version
-                PackageFullName = [string]$prov.PackageName
-                Kind = 'Provisioned'
-                Scope = 'Machine'
-                UserSid = $null
-            }
-        }
-    }
 }
 
 function Get-CopyName($Copy)
